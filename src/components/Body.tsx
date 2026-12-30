@@ -2,10 +2,10 @@
 
 import React from 'react';
 
-import ProfilePage from '../pages/profilePage';
+import ProfilePage from '../pages/ProfilePage';
 import AwardAndCertificatePage from '../pages/AwardAndCertificatePage';
 import ExperiancePage from '../pages/ExperiancePage';
-import ProjectPage from '../pages/projectPage';
+import ProjectPage from '../pages/ProjectPage';
 
 import FAQPage  from '../pages/activityPage';
 
