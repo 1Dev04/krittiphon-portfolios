@@ -3,6 +3,7 @@
 import { useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import ContactPage from "./contactPage";
 import { useLang } from "../components/useLang";
+import ScanReveal from "../components/ScanReveal";
 
 type Lang = "en" | "th";
 type T = Record<Lang, string>;
@@ -22,8 +23,8 @@ const FAQS: { icon: string; q: T; a: T }[] = [
     icon: "👋",
     q: { en: "Who am I?", th: "ผมคือใคร?" },
     a: {
-      en: "I'm Krittiphon, a full-stack developer who builds mobile apps and websites.",
-      th: "ผมกฤษฏิพนธ์ เป็น Full-stack Developer ที่ทำทั้งแอปมือถือและเว็ปไซต์",
+      en: "I'm Krittiphon, a full-stack developer who builds mobile apps and the backend behind them.",
+      th: "ผมกฤติพล เป็น Full-stack Developer ที่ทำทั้งแอปมือถือและระบบหลังบ้าน",
     },
   },
   {
@@ -125,7 +126,7 @@ function Card({ faq, lang, slot, main, open, onPick }: {
         <div className="qa-face" aria-hidden={open}>
           <div className="qa-top"><b>Q</b><span>{faq.icon}</span></div>
           <h3>{faq.q[lang]}</h3>
-          <span className="qa-more">{lang === "en" ? "Read" : "อ่านคำตอบ"} →</span>
+          <span className="qa-more">{lang === "en" ? "Read more" : "อ่านคำตอบ"} →</span>
         </div>
         <div className="qa-face qa-back" aria-hidden={!open}>
           <h4>{faq.q[lang]}</h4>
@@ -155,29 +156,31 @@ export default function ActivitiePage() {
   };
 
   return (
-    // ห้ามใส่ overflow:hidden ที่ div นี้หรือ parent ไม่งั้น sticky จะไม่ทำงาน
-    <div id="other-activities" className="qa-root">
-      <style>{CSS}</style>
+    <ScanReveal label="Q&A">
+      {/* ห้ามใส่ overflow:hidden ที่ div นี้หรือ parent ไม่งั้น sticky จะไม่ทำงาน */}
+      <div id="other-activities" className="qa-root">
+        <style>{CSS}</style>
 
-      <section ref={ref} id="qa" className={"qa" + (lang === "th" ? " th" : "")} style={vars}>
-        <header>
-          <small>Q&amp;A</small>
-          <h2>{lang === "en" ? "Got " : "มี"}<em>{lang === "en" ? "Questions?" : "คำถามไหม?"}</em></h2>
-          <p>{lang === "en" ? "Common questions about me and my work." : "คำถามที่พบบ่อยเกี่ยวกับผมและงานของผม"}</p>
-          <span className="qa-hint">{lang === "en" ? "Pick one, drag it around!" : "หยิบการ์ดสักใบ ลากเล่นได้!"}</span>
-        </header>
+        <section ref={ref} id="qa" className={"qa" + (lang === "th" ? " th" : "")} style={vars}>
+          <header>
+            <small>Q&amp;A</small>
+            <h2>{lang === "en" ? "Got " : "มี"}<em>{lang === "en" ? "Questions?" : "คำถามไหม?"}</em></h2>
+            <p>{lang === "en" ? "Common questions about me and my work." : "คำถามที่พบบ่อยเกี่ยวกับผมและงานของผม"}</p>
+            <span className="qa-hint">{lang === "en" ? "Pick one, drag it around!" : "หยิบการ์ดสักใบ ลากเล่นได้!"}</span>
+          </header>
 
-        <div className="qa-stage">
-          {/* render ตามลำดับเดิมเสมอ เพื่อให้ transition ไม่กระโดด */}
-          {FAQS.map((faq, i) => {
-            const s = order.indexOf(i);
-            return <Card key={i} faq={faq} lang={lang} slot={SLOTS[s]} main={s === 0} open={open === i} onPick={() => pick(i)} />;
-          })}
-        </div>
-      </section>
+          <div className="qa-stage">
+            {/* render ตามลำดับเดิมเสมอ เพื่อให้ transition ไม่กระโดด */}
+            {FAQS.map((faq, i) => {
+              const s = order.indexOf(i);
+              return <Card key={i} faq={faq} lang={lang} slot={SLOTS[s]} main={s === 0} open={open === i} onPick={() => pick(i)} />;
+            })}
+          </div>
+        </section>
 
-      <ContactPage />
-    </div>
+        <ContactPage />
+      </div>
+    </ScanReveal>
   );
 }
 

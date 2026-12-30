@@ -38,7 +38,7 @@ export default function Navbar() {
   const locked = useRef(false);        // true = กำลังเลื่อนหน้าจากการกดเมนู
   const lockTimer = useRef(0);
   const maxTimer = useRef(0);
-  const spy = useRef<() => void>(() => {});
+  const spy = useRef<() => void>(() => { });
 
   const T = (p: string[], d = ".4s", e: string = NAV_STYLE.springEase) =>
     p.map(x => `${x} ${d} ${e}`).join(", ");
@@ -301,9 +301,9 @@ export default function Navbar() {
                 transition: "color .35s, text-shadow .35s",
               }}>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                  <NavIcon name="cube" size={22} />
+                  <img src="/vite.png" alt="1DEV" style={{ height: 28, width: "auto", display: "block" }} />
                   <i aria-hidden style={{ width: 1, height: 18, background: tk.divider }} />
-                  1DEV
+                  Portfolio
                 </span>
               </span>
 

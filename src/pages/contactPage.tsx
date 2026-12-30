@@ -94,7 +94,7 @@ export default function ContactPage() {
       <div className="ct-in">
         <div>
           <p className="ct-eyebrow">{say("CONTACT", "ติดต่อ")}</p>
-          <h2>{say("Let's build something ", "มาสร้างสิ่งดี ๆ ")}<em>{say("together.", "ด้วยกัน")}</em><i className="ct-caret" aria-hidden="true" /></h2>
+          <h2>{say("Let's build something ", "มาสร้างสิ่งดี ๆ ")}<em>{say("together.", "ด้วยกัน")}</em></h2>
           <p className="ct-sub">{say("Feel free to reach out. I'd love to connect with you!", "ติดต่อมาได้เลยครับ ยินดีพูดคุยเสมอ")}</p>
           <nav className="ct-links">
             {LINKS.map((l, i) => (
@@ -159,7 +159,7 @@ const CSS = `
 .ct .ct-rain span { position:absolute; left:calc(var(--i) * 12.5% + 4%); bottom:-30px; opacity:0; }
 .ct.seen .ct-rain span { animation:ctRise 9s linear infinite; animation-delay:calc(var(--i) * -1.3s); }
 .ct .ct-in { position:relative; }
-.ct .ct-caret { display:inline-block; width:4px; height:.85em; margin-left:6px; vertical-align:-.08em; background:var(--g); animation:ctBlink 1s steps(1) infinite; }
+
 .ct .ct-item { display:inline-flex; align-items:center; gap:6px; max-width:100%; }
 .ct .ct-item a { position:relative; overflow:hidden; min-width:0; }
 .ct .ct-item a::after { content:""; position:absolute; top:0; bottom:0; left:-60%; width:40%; transform:skewX(-20deg); background:linear-gradient(90deg,transparent,#2ee58a55,transparent); transition:left .5s; }
@@ -182,7 +182,7 @@ const CSS = `
 @media (prefers-reduced-motion:reduce) {
   .ct .ct-item, .ct .ct-about li { opacity:1; animation:none !important; }
   .ct .ct-rain { display:none; }
-  .ct .ct-caret, .ct .ct-item a:hover svg { animation:none; }
+ 
 }
 .ct .ct-note { margin-top:18px; text-align:right; font-family:Caveat,'Noto Sans Thai',cursive; font-size:28px; color:var(--g); rotate:-5deg; }
 @media (max-width:900px) {
