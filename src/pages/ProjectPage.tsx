@@ -21,7 +21,7 @@ const ORBIT_S = 16; // วินาทีต่อการวน 1 รอบ (�
 
 // ไอคอนสไลด์เข้าจากซ้าย แล้ววนเป็นวงรี (ใช้แค่ transform จึงลื่น)
 function Orbit({ names, className }: { names: string[]; className: string }) {
-  const icons = names.filter(x => TECH_ICONS[x]);
+const icons = names.filter(x => TECH_ICONS[x]).slice(0, 8);
   return (
     <div className={`pj-orb ${className}`} aria-hidden>
       {icons.map((name, i) => {

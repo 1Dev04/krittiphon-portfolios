@@ -163,7 +163,7 @@ const Footer: React.FC<FooterProps> = ({ recordCount = 0 }) => {
           letterSpacing: "0.18em", textTransform: "uppercase",
           transition: "color .4s ease",
         }}>
-          {recordCount > 0 ? `${recordCount} · ` : ""}V. 3.6.0
+          {recordCount > 0 ? `${recordCount} · ` : ""}V. 4.5.0
         </div>
       </div>
     </>

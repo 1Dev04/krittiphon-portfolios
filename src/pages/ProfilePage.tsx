@@ -15,7 +15,7 @@ const BG_URL =
   "https://res.cloudinary.com/dag73dhpl/image/upload/v1798078035/b715bd0e-526d-45db-9ecc-ac3fe90f5671_a5n1db.png";
 const PHOTO_URL =
   "https://res.cloudinary.com/dag73dhpl/image/upload/v1797752108/att.D3caq3XxsKJ9VJGVEzEHXGChprvlChDa4q_URh-fcTY_wb04ys.jpg";
-const CV_URL = "/Krittiphon_CV.pdf"; // วางไฟล์ไว้ในโฟลเดอร์ public
+
 const DEVICON = (p: string) => `https://cdn.jsdelivr.net/gh/devicons/devicon@v2.16.0/icons/${p}`;
 
 /* ───────── icons ───────── */
@@ -327,7 +327,7 @@ button.pf-btn.like {
 
               <div className="pf-actions">
                 <a className="pf-btn main" href="#projects-reference">{Ico.rocket} View My Projects {Ico.arrow}</a>
-                <a className="pf-btn" href={CV_URL} download>{Ico.download} Download CV</a>
+              
                 <button type="button" className={"pf-btn like" + (liked ? " liked" : "")} aria-pressed={liked} onClick={toggle}>
                   {liked ? "♥" : "♡"} {likes.toLocaleString()}
                 </button>
