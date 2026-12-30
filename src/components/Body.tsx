@@ -2,13 +2,12 @@
 
 import React from 'react';
 
-import ProfilePage from '../pages/ProfilePage';
+import ProfilePage from '../pages/profilePage';
 import AwardAndCertificatePage from '../pages/AwardAndCertificatePage';
-import ExperiancePage from '../pages/Experiance';
-import ProjectPage from '../pages/ProjectPage';
-import ProjectFeaturePage from '../pages/FeatureProject';
-import SkillPage from '../pages/SkillPage';
-import QAPage  from '../pages/QA';
+import ExperiancePage from '../pages/ExperiancePage';
+import ProjectPage from '../pages/projectPage';
+
+import FAQPage  from '../pages/activityPage';
 
 
 const Body: React.FC = () => {
@@ -19,9 +18,7 @@ const Body: React.FC = () => {
             <AwardAndCertificatePage />
             <ExperiancePage />
             <ProjectPage />
-            <ProjectFeaturePage />
-            <SkillPage />
-            <QAPage />
+            <FAQPage />
         </main>
 
     )
