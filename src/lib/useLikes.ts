@@ -1,33 +1,39 @@
-import { useEffect, useState } from "react";
-import { ref, onValue, set, remove } from "firebase/database";
+import { useEffect, useRef, useState } from "react";
+import { ref, onValue, get, set, remove } from "firebase/database";
 import { db, ensureUser } from "./firebase";
 
 export function useLikes() {
-  const [count, setCount] = useState(0);
-  const [liked, setLiked] = useState(false);
+  const [likers, setLikers] = useState<string[]>([]);
   const [uid, setUid] = useState<string | null>(null);
+  const busy = useRef(false); // กันกดรัวระหว่างกำลังบันทึก
 
   useEffect(() => {
-    let off: (() => void) | undefined;
-    let cancelled = false;
-    (async () => {
-      const user = await ensureUser();
-      if (cancelled) return;
-      setUid(user.uid);
-      off = onValue(ref(db, "likedBy"), s => {
-        setCount(s.size);
-        setLiked(s.hasChild(user.uid));
-      });
-    })().catch(e => console.error("likes init:", e));
-    return () => { cancelled = true; off?.(); };
+    // อ่านยอดได้เลย ไม่ต้องรอล็อกอิน
+    const off = onValue(
+      ref(db, "likedBy"),
+      s => setLikers(Object.keys(s.val() ?? {})),
+      e => console.error("likes read:", e),
+    );
+    ensureUser().then(u => setUid(u.uid)).catch(e => console.error("likes login:", e));
+    return off;
   }, []);
 
-  const toggle = () => {
-    if (!uid) return console.warn("ยังไม่ได้ล็อกอิน Anonymous");
-    const r = ref(db, `likedBy/${uid}`);
-    
-    (liked ? remove(r) : set(r, true)).catch(e => console.error("like:", e));
+  const toggle = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      // ถ้ายังล็อกอินไม่เสร็จ (หรือครั้งก่อนล้มเหลว) จะรอ/ลองใหม่ตรงนี้ ไม่เงียบหาย
+      const user = await ensureUser();
+      setUid(user.uid);
+      const r = ref(db, `likedBy/${user.uid}`);
+      const already = (await get(r)).exists();
+      await (already ? remove(r) : set(r, true));
+    } catch (e) {
+      console.error("like:", e);
+    } finally {
+      busy.current = false;
+    }
   };
 
-  return { count, liked, toggle };
+  return { count: likers.length, liked: uid !== null && likers.includes(uid), toggle };
 }

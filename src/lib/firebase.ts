@@ -1,6 +1,6 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
-import { getAuth, signInAnonymously } from "firebase/auth";
+import { getAuth, signInAnonymously, type User } from "firebase/auth";
 import { getDatabase } from "firebase/database";
 
 const firebaseConfig = {
@@ -20,7 +20,15 @@ if (typeof window !== "undefined") getAnalytics(app);
 export const auth = getAuth(app);
 export const db = getDatabase(app);
 
-export async function ensureUser() {
-  await auth.authStateReady();
-  return auth.currentUser ?? (await signInAnonymously(auth)).user;
+let pending: Promise<User> | undefined;
+
+export function ensureUser(): Promise<User> {
+  pending ??= (async () => {
+    await auth.authStateReady();
+    return auth.currentUser ?? (await signInAnonymously(auth)).user;
+  })().catch(e => {
+    pending = undefined; // ล้มเหลว: ครั้งหน้าลองใหม่
+    throw e;
+  });
+  return pending;
 }
