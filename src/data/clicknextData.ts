@@ -1,0 +1,122 @@
+import type { Experience } from "../components/Types";
+
+export const clicknext: Experience = {
+  id: "clicknext",
+  company: "Clicknext",
+  brandColor: "#E11D48",
+  Logo: "https://res.cloudinary.com/dag73dhpl/image/upload/v1798442600/Screenshot_2026-12-28_131109_vwkquq.png",
+  role: { en: "ClickNext Co., Ltd. Intern", th: "นักศึกษาฝึกงาน ClickNext Co., Ltd." },
+  type: { en: "Internship", th: "สหกิจศึกษา" },
+  period: { en: "May – October 2025", th: "พฤษภาคม – ตุลาคม 2568" },
+  summary: { en: "Gained hands-on experience in full-stack development with a professional team at Clicknext.", th: "ได้ประสบการณ์พัฒนา Full Stack จากการทำงานจริงร่วมกับทีมมืออาชีพที่ Clicknext" },
+
+  photo: "https://res.cloudinary.com/dag73dhpl/image/upload/v1798430553/FlowStructureClickNext_ntt39n.png",
+  links: [
+    { label: { en: "View documents", th: "ดูข้อมูล" }, url: "https://drive.google.com/file/d/1oKBXh0VweRcpNrJnKiVO9IPsj8aA9T7V/view?usp=drive_link" },
+  ],
+  stats: [
+    { value: "126", label: { en: "Work Days", th: "วันทำงาน" }, sub: { en: "6-month co-op", th: "ตลอด 6 เดือนสหกิจ" } },
+    { value: "26", label: { en: "Dev Modules", th: "ส่วนที่พัฒนา" }, sub: { en: "BackOffice, Portal & SMS Monitor", th: "BackOffice, Portal & SMS Monitor" } },
+    { value: "20", label: { en: "WFH Days", th: "วัน WFH" }, sub: { en: "Remote work efficiency", th: "ทำงานระยะไกลอย่างมีประสิทธิภาพ" } },
+  ],
+  modules: [
+    {
+      id: "backoffice", icon: "database",
+      title: { en: "BackOffice Domain", th: "BackOffice Domain" },
+      desc: { en: "Admin features with PHP & Bootstrap", th: "ฟีเจอร์ผู้ดูแลระบบด้วย PHP และ Bootstrap" },
+      tasks: [
+        { en: "1–11 May — Orientation & study company codebase", th: "1–11 พ.ค. — Orientation & ศึกษา Codebase บริษัท" },
+        { en: "12 May — Start first feature: Domain Whitelist", th: "12 พ.ค. — เริ่มพัฒนา Domain Whitelist Feature แรก" },
+        { en: "12–30 May — Full Domain Whitelist CRUD (List, Add, Edit, Delete)", th: "12–30 พ.ค. — พัฒนา Domain Whitelist ครบทุกฟีเจอร์" },
+        { en: "20 May — Create ER Diagram & Data Dictionary", th: "20 พ.ค. — สร้าง ER Diagram & Data Dictionary ระบบ" },
+        { en: "28 May — Design Sequence Diagram for Domain Whitelist", th: "28 พ.ค. — ออกแบบ Sequence Diagram Domain Whitelist" },
+        { en: "30 May — Review REST API & PHP Codebase", th: "30 พ.ค. — ทบทวน REST API & PHP Codebase เพิ่มเติม" },
+        { en: "9–10 Jun — Sender Log — List & Filter", th: "9–10 มิ.ย. — พัฒนา Sender Log — List & Filter" },
+        { en: "11–14 Jun — Improve Sender Log to full spec", th: "11–14 มิ.ย. — ปรับปรุง Sender Log ให้ครบ spec" },
+        { en: "8–11 Jul — Fix Domain Whitelist feedback + update Sequence Diagram", th: "8–11 ก.ค. — แก้ไข Domain Whitelist + อัปเดต Sequence Diagram" },
+      ],
+    },
+    {
+      id: "monitor", icon: "chart",
+      title: { en: "SMSMKT Monitor", th: "SMSMKT Monitor" },
+      desc: { en: "Monitoring system with Vue/Nuxt & NestJS", th: "ระบบมอนิเตอร์ด้วย Vue/Nuxt และ NestJS" },
+      tasks: [
+        { en: "1–5 Sep — Study NestJS & NuxtJS (new stack)", th: "1–5 ก.ย. — ศึกษา NestJS & NuxtJS (เปลี่ยน Stack ใหม่)" },
+        { en: "8–12 Sep — SMS Monitor Dashboard", th: "8–12 ก.ย. — พัฒนา SMS Monitor Dashboard" },
+        { en: "15–19 Sep — Top 20 API Request Chart & Table", th: "15–19 ก.ย. — Top 20 API Request Chart & Table" },
+        { en: "26–29 Sep — Postpaid Monthly Report + Flow Diagram", th: "26–29 ก.ย. — Postpaid Monthly Report + Flow Diagram" },
+      ],
+    },
+    {
+      id: "testing", icon: "gear",
+      title: { en: "API Testing", th: "ทดสอบ API" },
+      desc: { en: "Test Template Message API and review work", th: "ทดสอบ Template Message API และรีวิวงาน" },
+      tasks: [
+        { en: "28–31 Jul — Review & QA all Company Settings", th: "28–31 ก.ค. — Review & QA Company Setting ทั้งหมด" },
+        { en: "28–29 Aug — Unit Testing Template Message", th: "28–29 ส.ค. — Unit Testing Template Message" },
+        { en: "30 Sep — Review & Demo before final month", th: "30 ก.ย. — Review & Demo ก่อนเดือนสุดท้าย" },
+      ],
+    },
+    {
+      id: "settings", icon: "link",
+      title: { en: "Tracking & Settings", th: "Tracking & Settings" },
+      desc: { en: "Manage tracking URL, auth and company settings", th: "จัดการ Tracking URL ระบบยืนยันตัวตน และตั้งค่าบริษัท" },
+      tasks: [
+        { en: "18–20 Jun — Authentication with Microsoft (OAuth2)", th: "18–20 มิ.ย. — พัฒนา Authentication with Microsoft (OAuth2)" },
+        { en: "23 Jun — Connect Microsoft Auth Flow on Backend", th: "23 มิ.ย. — ต่อ Microsoft Auth Flow ฝั่ง Backend" },
+        { en: "24–30 Jun — Start Company Setting General Page", th: "24–30 มิ.ย. — เริ่ม Company Setting General Page" },
+        { en: "1–7 Jul — Improve Company Setting (General, Contact Owner)", th: "1–7 ก.ค. — ปรับปรุง Company Setting" },
+        { en: "14–18 Jul — Develop Company Address CRUD", th: "14–18 ก.ค. — พัฒนา Company Address CRUD" },
+        { en: "21–25 Jul — Data Masking for sensitive data", th: "21–25 ก.ค. — พัฒนา Data Masking สำหรับข้อมูลสำคัญ" },
+        { en: "1–8 Aug — 2FA Phone Verification & Trust Device", th: "1–8 ส.ค. — พัฒนา 2FA Phone Verification & Trust Device" },
+        { en: "11–15 Aug — Build Portal Setting Pages from scratch", th: "11–15 ส.ค. — สร้าง Portal Setting Pages ใหม่ทั้งหมด" },
+        { en: "18–22 Aug — Roles Setting & Permissions", th: "18–22 ส.ค. — ปรับ Roles Setting & Permissions" },
+        { en: "22–25 Aug — Logs Setting (Filter, Export)", th: "22–25 ส.ค. — พัฒนา Logs Setting (Filter, Export)" },
+        { en: "26–27 Aug — Start Tracking URL Feature", th: "26–27 ส.ค. — เริ่ม Tracking URL Feature" },
+        { en: "22–25 Sep — Portal Setting Whitelist/Blacklist CRUD", th: "22–25 ก.ย. — Portal Setting Whitelist/Blacklist CRUD" },
+        { en: "1–3 Oct — User Management (List, Create, Edit, Delete)", th: "1–3 ต.ค. — User Management (List, Create, Edit, Delete)" },
+        { en: "6–10 Oct — Log Authentication History", th: "6–10 ต.ค. — Log Authentication History" },
+        { en: "13–15 Oct — Login with Microsoft integration (Portal)", th: "13–15 ต.ค. — Login with Microsoft integration (Portal)" },
+        { en: "16–17 Oct — reCaptcha Integration on Login page", th: "16–17 ต.ค. — reCaptcha Integration หน้า Login" },
+      ],
+    },
+    {
+      id: "delivery", icon: "rocket",
+      title: { en: "CI/CD & Delivery", th: "CI/CD และส่งมอบงาน" },
+      desc: { en: "Deploy with Jenkins, document and hand over", th: "Deploy ด้วย Jenkins จัดทำเอกสารและส่งมอบ" },
+      tasks: [
+        { en: "2–6 Jun — Deploy Domain Whitelist to staging, fix Add/Update logic", th: "2–6 มิ.ย. — Deploy Domain Whitelist สู่ Staging" },
+        { en: "20–24 Oct — Complete Flow Diagrams for all features", th: "20–24 ต.ค. — จัดทำ Flow Diagram ครบถ้วนทุก Feature" },
+        { en: "🎉 31 Oct — Final co-op day — full handover completed", th: "🎉 31 ต.ค. — วันสุดท้ายสหกิจ — ส่งมอบงานครบถ้วน" },
+      ],
+    },
+  ],
+
+  result: {
+    text: { en: "Received grade", th: "ได้รับเกรด" },
+    value: "A",
+    suffix: {
+      en: "and helped the SMSMKT products reach 100% completion.",
+      th: "และช่วยให้ผลิตภัณฑ์ SMSMKT เสร็จสมบูรณ์ 100%",
+    },
+  },
+  tech: [
+    { label: "NestJS", cat: "Backend", color: "#e11d48" },
+    { label: "Node.js", cat: "Backend", color: "#16a34a" },
+    { label: "PHP", cat: "Backend", color: "#7c3aed" },
+    { label: "Vue.js", cat: "Frontend", color: "#22c55e" },
+    { label: "NuxtJS", cat: "Frontend", color: "#10b981" },
+    { label: "TypeScript", cat: "Frontend", color: "#3b82f6" },
+    { label: "Bootstrap", cat: "Frontend", color: "#8b5cf6" },
+    { label: "MySQL", cat: "Database", color: "#f59e0b" },
+    { label: "MongoDB", cat: "Database", color: "#84cc16" },
+    { label: "Postman", cat: "Testing", color: "#f59e0b" },
+    { label: "Jenkins", cat: "DevOps", color: "#f43f5e" },
+    { label: "REST API", cat: "API", color: "#06b6d4" },
+    { label: "Microsoft OAuth", cat: "Auth", color: "#0078d4" },
+    { label: "2FA", cat: "Auth", color: "#f43f5e" },
+    { label: "Git", cat: "Tools", color: "#f97316" },
+    { label: "reCaptcha", cat: "Tools", color: "#6366f1" },
+  ],
+
+};

@@ -1,57 +1,117 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
-import { useTheme, SUN, MOON, NAV_ITEMS } from "../components/themeContext";
+import { MOON, NAV_ITEMS, NAV_STYLE } from "../components/themeContext";
 import type { NavId } from "../components/themeContext";
+import { useLang } from "./useLang";
+import NavIcon from "./NavIcon";
 
-type Ripple = { id: number; x: number; y: number };
-const BREAKPOINT = 768;
+const { breakpoint: BREAKPOINT, ease: EASE, duration: D, barHeight: BAR_H } = NAV_STYLE;
+const SPY_LINE = 0.45; // เส้นอ้างอิง (สัดส่วนความสูงจอ): section ที่ขอบบนเลยเส้นนี้ = active
+const reduced = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-const SunIcon = () => (
-  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-    <circle cx="12" cy="12" r="4.5"/>
-    <line x1="12" y1="2"    x2="12" y2="5.5"/>
-    <line x1="12" y1="18.5" x2="12" y2="22"/>
-    <line x1="4.93" y1="4.93"   x2="7.17" y2="7.17"/>
-    <line x1="16.83" y1="16.83" x2="19.07" y2="19.07"/>
-    <line x1="2"    y1="12" x2="5.5" y2="12"/>
-    <line x1="18.5" y1="12" x2="22"  y2="12"/>
-    <line x1="4.93" y1="19.07"  x2="7.17" y2="16.83"/>
-    <line x1="16.83" y1="7.17"  x2="19.07" y2="4.93"/>
-  </svg>
-);
-const MoonIcon = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-  </svg>
-);
+/**
+ * ทำไมเวอร์ชันนี้ลื่นกว่าเดิม
+ *  1. Scroll-spy เลือก section ล่างสุดในหน้าที่เลยเส้นอ้างอิงแล้ว (รองรับ sticky overlap: Q&A → Contact)
+ *  2. มี "navigation lock": ตอนกดเมนู → ink pill ย้ายครั้งเดียวทันที ส่วนระหว่างเลื่อนหน้า
+ *     ไม่ปรับ active/scrolled/URL ใดๆ (ไม่มี re-render ระหว่างเลื่อน) แล้วค่อยสรุปผลตอนเลื่อนถึง
+ *  3. แถบจะเปลี่ยนเป็น pill "หลังเลื่อนถึงแล้ว" ไม่ชนกับตอนเริ่มเลื่อนหน้า
+ *  4. เงาแยกเป็นเลเยอร์ที่ crossfade ด้วย opacity (เดิม transition box-shadow ใหญ่ๆ ทุกเฟรม)
+ *  5. เอา backdrop-filter ออกจากแถบ/ drawer (พื้นทึบอยู่แล้ว มองไม่ต่าง) + ripple ไม่ผ่าน React state
+ */
 
 export default function Navbar() {
-  const { isDark, setIsDark } = useTheme();
-  const tk = isDark ? MOON : SUN;
-
-  const [active,   setActive]   = useState<NavId>("profile");
+  const tk = MOON;
+  const [active, setActive] = useState<NavId>("profile");
   const [scrolled, setScrolled] = useState(false);
-  const [hovered,  setHovered]  = useState<NavId | null>(null);
-  const [ripples,  setRipples]  = useState<Ripple[]>([]);
-  const [inkPos,   setInkPos]   = useState({ left: 0, width: 0 });
+  const [hovered, setHovered] = useState<NavId | null>(null);
+  const [inkPos, setInkPos] = useState({ left: 0, width: 0 });
   const [menuOpen, setMenuOpen] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [pillW, setPillW] = useState(0);
+  const [lang, setLang] = useLang();
+  const [vw, setVw] = useState(() =>
+    typeof window === "undefined" ? 1280 : document.documentElement.clientWidth);
 
-  const menuRef  = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const locked = useRef(false);        // true = กำลังเลื่อนหน้าจากการกดเมนู
+  const lockTimer = useRef(0);
+  const maxTimer = useRef(0);
+  const spy = useRef<() => void>(() => { });
 
-  const T = (p: string[], d = ".4s", e = "cubic-bezier(.22,.68,0,1.2)") =>
+  const T = (p: string[], d = ".4s", e: string = NAV_STYLE.springEase) =>
     p.map(x => `${x} ${d} ${e}`).join(", ");
-  const getColor = (item: typeof NAV_ITEMS[number]) =>
-    isDark ? item.moonColor : item.sunColor;
 
+  /* ── resize ── */
   useEffect(() => {
-    const fn = () => setIsMobile(window.innerWidth < BREAKPOINT);
+    const fn = () => {
+      setIsMobile(window.innerWidth < BREAKPOINT);
+      setVw(document.documentElement.clientWidth);
+    };
     fn(); window.addEventListener("resize", fn);
     return () => window.removeEventListener("resize", fn);
   }, []);
   useEffect(() => { if (!isMobile) setMenuOpen(false); }, [isMobile]);
 
+  /* ── วัดความกว้างเมนูจริง เพื่อให้ pill หดพอดี (width:auto ทำแอนิเมชันไม่ได้) ── */
+  useLayoutEffect(() => {
+    const menu = menuRef.current;
+    if (!menu || isMobile) return;
+    const measure = () => setPillW(Math.ceil(menu.offsetWidth) + 64 + 3); // padding 32×2 + border 1.5×2
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(menu);
+    return () => ro.disconnect();
+  }, [isMobile]);
+
+  /* ── scrolled (มี hysteresis กันสั่นตรงขอบ) — อ่านแค่ scrollY ไม่แตะ layout ── */
+  const updateScrolled = useCallback(() => {
+    const y = window.scrollY;
+    setScrolled(prev => (prev ? y > 8 : y > 40));
+  }, []);
+
+  const unlock = useCallback(() => {
+    locked.current = false;
+    clearTimeout(lockTimer.current);
+    clearTimeout(maxTimer.current);
+    updateScrolled(); // สรุปผล: แถบเปลี่ยนรูปหลังเลื่อนถึงแล้ว
+    spy.current();    // ตรวจอีกรอบ เผื่อผู้ใช้เลื่อนแทรกระหว่างทาง
+  }, [updateScrolled]);
+
+  useEffect(() => {
+    let raf = 0;
+    const onScroll = () => {
+      if (locked.current) { // ระหว่างเลื่อนหน้าจากการกดเมนู: แค่ต่ออายุ lock ไม่ทำอย่างอื่น
+        clearTimeout(lockTimer.current);
+        lockTimer.current = window.setTimeout(unlock, 160);
+        return;
+      }
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; updateScrolled(); });
+    };
+    updateScrolled();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
+  }, [unlock, updateScrolled]);
+
+  /* ── ไปยัง section ── */
+  const goTo = useCallback((id: NavId, push: boolean) => {
+    setActive(id);
+    if (push) window.history.pushState(null, "", `#${id}`);
+    const el = document.getElementById(id);
+    if (!el) return;
+    locked.current = true;
+    clearTimeout(lockTimer.current); clearTimeout(maxTimer.current);
+    lockTimer.current = window.setTimeout(unlock, 300);  // กรณีอยู่ที่เดิมแล้ว ไม่มี scroll event
+    maxTimer.current = window.setTimeout(unlock, 2500);  // กันค้าง
+    // เริ่มเลื่อนในเฟรมถัดไป ให้ ink pill เริ่มขยับก่อน 1 เฟรม
+    // section ที่เป็น sticky (Q&A) อาจค้างอยู่บนจอแล้ว scrollIntoView จะไม่ขยับ จึงเลื่อนไปที่กล่องแม่แทน
+    const target = getComputedStyle(el).position === "sticky" ? el.parentElement ?? el : el;
+    requestAnimationFrame(() => target.scrollIntoView({ behavior: reduced() ? "auto" : "smooth" }));
+  }, [unlock]);
+
+  /* ── hash เริ่มต้น / popstate ── */
   useEffect(() => {
     const h = window.location.hash.replace("#", "") as NavId;
     if (h && NAV_ITEMS.some(n => n.id === h)) setActive(h);
@@ -60,315 +120,358 @@ export default function Navbar() {
   useEffect(() => {
     const fn = () => {
       const h = window.location.hash.replace("#", "") as NavId;
-      if (h && NAV_ITEMS.some(n => n.id === h)) {
-        setActive(h);
-        document.getElementById(h)?.scrollIntoView({ behavior: "smooth" });
-      }
+      if (h && NAV_ITEMS.some(n => n.id === h)) goTo(h, false);
     };
     window.addEventListener("popstate", fn);
     return () => window.removeEventListener("popstate", fn);
-  }, []);
+  }, [goTo]);
 
+  /* ── scroll-spy ── */
   useEffect(() => {
-    const fn = () => {
-      setScrolled(window.scrollY > 24);
-      for (const { id } of NAV_ITEMS) {
-        const el = document.getElementById(id);
-        if (el) {
-          const r = el.getBoundingClientRect();
-          if (r.top <= 120 && r.bottom >= 120) {
-            setActive(id);
-            const h = `#${id}`;
-            if (window.location.hash !== h) window.history.replaceState(null, "", h);
-            break;
-          }
-        }
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      if (locked.current) return; // ระหว่างเลื่อนจากการกดเมนู ไม่เปลี่ยน active
+      const line = window.innerHeight * SPY_LINE;
+      let found: HTMLElement | null = null;
+      for (const item of NAV_ITEMS) {
+        const el = document.getElementById(item.id); // หาใหม่ทุกครั้ง เผื่อ section โหลดทีหลัง
+        if (!el || el.getBoundingClientRect().top > line) continue;
+        if (!found || found.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) found = el;
       }
+      if (found) setActive(found.id as NavId);
     };
-    window.addEventListener("scroll", fn, { passive: true }); fn();
-    return () => window.removeEventListener("scroll", fn);
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(check); };
+    spy.current = onScroll;
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, []);
 
+  /* ── อัปเดต URL hash ตามการเลื่อนปกติ (ไม่ทำระหว่างเลื่อนจากการกดเมนู) ── */
   useEffect(() => {
+    if (locked.current) return;
+    const h = `#${active}`;
+    if (window.location.hash !== h) window.history.replaceState(null, "", h);
+  }, [active]);
+
+  /* ── ink pill: อ่านจาก offsetLeft/offsetWidth (ไม่ขึ้นกับ scrolled จึงไม่วัดซ้ำตอนแถบกำลัง morph) ── */
+  useLayoutEffect(() => {
     if (isMobile) return;
-    const el = itemRefs.current[active], menu = menuRef.current;
-    if (!el || !menu) return;
-    const mr = menu.getBoundingClientRect(), er = el.getBoundingClientRect();
-    setInkPos({ left: er.left - mr.left, width: er.width });
-  }, [active, scrolled, isMobile, isDark]);
+    const el = itemRefs.current[active];
+    if (!el) return;
+    const left = el.offsetLeft, width = el.offsetWidth;
+    setInkPos(p => (p.left === left && p.width === width ? p : { left, width }));
+  }, [active, isMobile, pillW, lang]);
 
-  const fireRipple = (e: ReactMouseEvent<HTMLAnchorElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
-    const rp: Ripple = { id: Date.now() + Math.random(), x: e.clientX - r.left, y: e.clientY - r.top };
-    setRipples(p => [...p, rp]);
-    setTimeout(() => setRipples(p => p.filter(x => x.id !== rp.id)), 700);
+  /* ── ripple: สร้างตรงๆ บน DOM ไม่ผ่าน React state (ไม่ re-render ตอนกด) ── */
+  const fireRipple = (e: ReactMouseEvent<HTMLAnchorElement>, color: string) => {
+    const a = e.currentTarget, r = a.getBoundingClientRect();
+    const s = document.createElement("span");
+    s.style.cssText =
+      `position:absolute;left:${e.clientX - r.left - 14}px;top:${e.clientY - r.top - 14}px;` +
+      `width:28px;height:28px;border-radius:50%;pointer-events:none;background:${tk.rippleBg(color)}`;
+    a.appendChild(s);
+    if (typeof s.animate === "function") {
+      const an = s.animate(
+        [{ transform: "scale(0)", opacity: 0.7 }, { transform: "scale(6)", opacity: 0 }],
+        { duration: 600, easing: "ease-out" },
+      );
+      an.onfinish = () => s.remove();
+    } else window.setTimeout(() => s.remove(), 600);
   };
 
-  const handleNavClick = (id: NavId, e: ReactMouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault(); setActive(id); fireRipple(e); setMenuOpen(false);
-    window.history.pushState(null, "", `#${id}`);
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+  const handleNavClick = (item: (typeof NAV_ITEMS)[number], e: ReactMouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault();
+    fireRipple(e, tk.itemColor(item));
+    setMenuOpen(false);
+    goTo(item.id, true);
   };
 
-  const activeItem  = NAV_ITEMS.find(n => n.id === active)!;
-  const activeColor = getColor(activeItem);
+  const activeItem = NAV_ITEMS.find(n => n.id === active)!;
+  const activeColor = tk.itemColor(activeItem);
 
-  const barStyle: React.CSSProperties = {
-    position: "fixed",
-    top: scrolled && !isMobile ? 12 : 0,
-    left: "50%", transform: "translateX(-50%)", zIndex: 9000,
-    width:        scrolled && !isMobile ? "auto"  : "100%",
-    maxWidth:     scrolled && !isMobile ? 1020    : "100%",
-    height:       isMobile ? 64 : scrolled ? 60 : 72,
-    borderRadius: scrolled && !isMobile ? 999     : 0,
-    padding:      isMobile ? "0 20px" : scrolled ? "0 32px" : "0 4%",
-    display:"flex", alignItems:"center",
+  /* ── รูปทรงแถบ ── */
+  const pill = scrolled && !isMobile;
+  const barH = isMobile ? BAR_H.mobile : scrolled ? BAR_H.scrolled : BAR_H.top;
+  const topPx = pill ? 12 : 0;
+  const w = Math.min(pillW || vw, vw - 24);
+  const pillSide = Math.max(0, (vw - w) / 2);
+  const side = pill ? pillSide : 0; // px ล้วน เพื่อให้ interpolate เนียน
+
+  const wrapStyle: React.CSSProperties = {
+    position: "fixed", top: 0, left: 0, right: 0,
+    zIndex: 9000, pointerEvents: "none",
+  };
+
+  const bgStyle: React.CSSProperties = {
+    position: "absolute", top: topPx, left: side, right: side, height: barH,
+    borderRadius: pill ? 999 : 0,
+    background: scrolled ? tk.barBgScroll : tk.barBg,
+    borderStyle: "solid", borderWidth: 1.5,
+    borderColor: pill ? tk.pillBorder(activeColor) : `transparent transparent ${tk.borderBottom} transparent`,
+    transition: [
+      `top ${D} ${EASE}`, `left ${D} ${EASE}`, `right ${D} ${EASE}`,
+      `height ${D} ${EASE}`, `border-radius ${D} ${EASE}`,
+      `background .4s ease`, `border-color .4s ease`,
+    ].join(", "),
+    contain: "layout style", // แยกการคำนวณของแถบ ไม่ลามไปทั้งหน้า
+  };
+
+  const contentStyle: React.CSSProperties = {
+    position: "absolute", top: topPx, left: 0, right: 0, height: barH,
+    display: "flex", alignItems: "center",
     justifyContent: isMobile ? "space-between" : "center",
-    background:           scrolled ? tk.barBgScroll : tk.barBg,
-    backdropFilter:       "blur(28px) saturate(180%)",
-    WebkitBackdropFilter: "blur(28px) saturate(180%)",
-    border:       scrolled && !isMobile ? `1.5px solid ${activeColor}2e` : "none",
-    borderBottom: scrolled && !isMobile ? "none" : `1.5px solid ${tk.borderBottom}`,
-    boxShadow:    scrolled && !isMobile ? tk.shadowScroll : tk.shadow,
-    transition: T(["top","width","max-width","height","border-radius","background","box-shadow","padding"]),
+    padding: isMobile ? "0 20px" : 0,
+    pointerEvents: "none",
+    transition: `top ${D} ${EASE}, height ${D} ${EASE}`,
   };
 
-  const toggleStyle: React.CSSProperties = {
-    width:36, height:36, borderRadius:999, flexShrink:0,
-    border:`1.5px solid ${tk.toggleBorder}`,
-    background:tk.toggleBg, cursor:"pointer",
-    display:"flex", alignItems:"center", justifyContent:"center",
-    color:tk.toggleColor,
-    boxShadow: isDark ? `0 0 14px ${tk.toggleColor}44` : "0 1px 4px rgba(0,0,0,0.06)",
-    transition:"all .35s ease",
+  // เงา 2 เลเยอร์ (แบน / pill) crossfade ด้วย opacity — วาดครั้งเดียว ไม่ต้อง transition box-shadow ใหญ่ๆ
+  const shadowFlat: React.CSSProperties = {
+    position: "absolute", top: 0, left: 0, right: 0, height: isMobile ? BAR_H.mobile : BAR_H.top,
+    boxShadow: tk.shadow, opacity: pill ? 0 : 1, transition: "opacity .4s ease",
   };
+  const shadowPill: React.CSSProperties = {
+    position: "absolute", top: 12, left: pillSide, right: pillSide, height: BAR_H.scrolled,
+    borderRadius: 999, boxShadow: tk.shadowScroll, opacity: pill ? 1 : 0, transition: "opacity .4s ease",
+  };
+
+  const langSwitch = (
+    <div role="group" aria-label="Language" style={{
+      display: "inline-flex", padding: 2, borderRadius: 999, flexShrink: 0,
+      background: tk.toggleBg, border: `1px solid ${tk.toggleBorder}`,
+    }}>
+      {(["en", "th"] as const).map(l => (
+        <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)} style={{
+          border: 0, borderRadius: 999, padding: "4px 11px", cursor: "pointer",
+          fontFamily: NAV_STYLE.font, fontSize: 10.5, fontWeight: 700,
+          background: lang === l ? tk.pfAccent : "transparent",
+          color: lang === l ? tk.pfAccentText : tk.textNormal,
+          transition: "background .25s, color .25s",
+        }}>{l.toUpperCase()}</button>
+      ))}
+    </div>
+  );
 
   return (
     <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap');
-        @keyframes shimmer   { 0%{background-position:-200% center} 100%{background-position:200% center} }
-        @keyframes rippleOut { from{transform:scale(0);opacity:.4} to{transform:scale(6);opacity:0} }
-        @keyframes dotPulse  { 0%,100%{transform:scale(1);opacity:.85} 50%{transform:scale(2.1);opacity:1} }
-        @keyframes drawerIn  { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
-        * { box-sizing:border-box; }
-      `}</style>
+      <style>{NAV_STYLE.css}</style>
 
-      <div style={barStyle}>
+      <div style={wrapStyle}>
 
-        {/* shimmer top — pill */}
-        {scrolled && !isMobile && (
+        {/* ═══ เงา (ใต้พื้นหลัง) ═══ */}
+        <div aria-hidden style={shadowFlat} />
+        <div aria-hidden style={shadowPill} />
+
+        {/* ═══ ชั้นพื้นหลัง: ตัวเดียวที่หด/ขยาย ═══ */}
+        <div className="nav-bg" aria-hidden style={bgStyle}>
+          {/* shimmer top (เฉพาะตอนเป็น pill — ไม่วิ่งทิ้งไว้ตอนไม่ได้แสดง) */}
           <div style={{
-            position:"absolute", top:0, left:"8%", right:"8%", height:1.5,
-            borderRadius:1, pointerEvents:"none",
-            background:`linear-gradient(90deg,transparent,${activeColor}88,${tk.shimmerMid},${activeColor}88,transparent)`,
-            backgroundSize:"200% 100%", animation:"shimmer 4s linear infinite",
-          }}/>
-        )}
-
-        {/* bottom rule */}
-        {(!scrolled || isMobile) && (
+            position: "absolute", top: 0, left: "8%", right: "8%", height: 1.5,
+            borderRadius: 1, pointerEvents: "none",
+            backgroundImage: tk.topShimmer(activeColor),
+            backgroundSize: "200% 100%",
+            animation: pill ? "shimmer 4s linear infinite" : "none",
+            opacity: pill ? 1 : 0, transition: "opacity .4s ease",
+          }} />
+          {/* bottom rule */}
           <div style={{
-            position:"absolute", bottom:0, left:0, right:0, height:1.5,
-            pointerEvents:"none",
-            background:`linear-gradient(90deg,transparent,${activeColor}70 50%,transparent)`,
-            transition:"background .4s",
-          }}/>
-        )}
+            position: "absolute", bottom: 0, left: 0, right: 0, height: 1.5, pointerEvents: "none",
+            background: tk.bottomRule(activeColor),
+            opacity: pill ? 0 : 1, transition: "opacity .4s ease, background .4s",
+          }} />
+        </div>
 
-        {/* ═══ MOBILE ═══ */}
-        {isMobile && (
-          <>
-            <span style={{
-              fontFamily:"'Inter',sans-serif", fontWeight:700, fontSize:15,
-              letterSpacing:".14em", color:tk.logoColor, textTransform:"uppercase",
-              textShadow: isDark ? `0 0 20px ${activeColor}99` : "none",
-              transition:"color .35s, text-shadow .35s",
-            }}>
-              {activeItem.rune}&nbsp;1DEV
-            </span>
+        {/* ═══ ชั้นเนื้อหา: อยู่กลางที่เดิม ไม่ถูกบีบ ═══ */}
+        <div className="nav-content" style={contentStyle}>
 
-            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
-              <button style={toggleStyle} onClick={() => setIsDark(d => !d)} aria-label="Toggle theme">
-                {isDark ? <SunIcon/> : <MoonIcon/>}
-              </button>
-              <button
-                aria-label={menuOpen ? "Close" : "Menu"}
-                onClick={() => setMenuOpen(o => !o)}
-                style={{ background:"transparent", border:"none", cursor:"pointer",
-                  padding:6, display:"flex", flexDirection:"column",
-                  alignItems:"center", justifyContent:"center", gap:5.5,
-                  width:40, height:40 }}
-              >
-                {[0,1,2].map(i => (
-                  <span key={i} style={{
-                    display:"block",
-                    width: i===1 ? (menuOpen ? 13 : 22) : 22,
-                    height:2.5, borderRadius:2,
-                    background: tk.textActive,
-                    boxShadow: isDark ? `0 0 8px ${activeColor}bb` : "none",
-                    transformOrigin:"center",
-                    transform:
-                      menuOpen && i===0 ? "translateY(8px) rotate(45deg)" :
-                      menuOpen && i===1 ? "scaleX(0)" :
-                      menuOpen && i===2 ? "translateY(-8px) rotate(-45deg)" : "none",
-                    transition:"transform .3s cubic-bezier(.22,.68,0,1.2), width .3s",
-                    opacity: i===1 && !menuOpen ? .38 : 1,
-                  }}/>
-                ))}
-              </button>
-            </div>
-          </>
-        )}
+          {/* ═══ MOBILE ═══ */}
+          {isMobile && (
+            <>
+              <span style={{
+                fontFamily: NAV_STYLE.font, fontWeight: 700, fontSize: 15,
+                letterSpacing: ".14em", color: tk.logoColor, textTransform: "uppercase",
+                textShadow: tk.logoGlow(activeColor),
+                transition: "color .35s, text-shadow .35s",
+              }}>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
+                  <img src="/vite.png" alt="1DEV" style={{ height: 28, width: "auto", display: "block" }} />
+                  <i aria-hidden style={{ width: 1, height: 18, background: tk.divider }} />
+                  Portfolio
+                </span>
+              </span>
 
-        {/* ═══ DESKTOP ═══ */}
-        {!isMobile && (
-          <div ref={menuRef} style={{ position:"relative", display:"flex", alignItems:"center", gap:2 }}>
-
-            {/* ink pill */}
-            <div aria-hidden style={{
-              position:"absolute", top:"50%", left:inkPos.left, width:inkPos.width, height:42,
-              transform:"translateY(-50%)", borderRadius:999,
-              background:tk.inkBg,
-              border:`1.5px solid ${tk.inkBorder}`,
-              boxShadow:tk.inkShadow,
-              transition: T(["left","width"],".46s") + ", " + T(["background","border-color"],".3s","ease"),
-              pointerEvents:"none", zIndex:0,
-            }}/>
-
-            {NAV_ITEMS.map(item => {
-              const { id, label, rune } = item;
-              const color    = getColor(item);
-              const isActive = active === id;
-              const isHov    = hovered === id;
-              return (
-                <a key={id} href={`#${id}`}
-                  ref={el => { itemRefs.current[id] = el; }}
-                  onMouseEnter={() => setHovered(id)}
-                  onMouseLeave={() => setHovered(null)}
-                  onClick={e => handleNavClick(id, e)}
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                {langSwitch}
+                <button
+                  aria-label={menuOpen ? "Close" : "Menu"}
+                  onClick={() => setMenuOpen(o => !o)}
                   style={{
-                    position:"relative", zIndex:1,
-                    display:"flex", alignItems:"center", gap:6,
-                    padding:"10px 18px", borderRadius:999,
-                    textDecoration:"none", overflow:"hidden",
-                    userSelect:"none", cursor:"pointer",
-                    fontFamily:"'Inter',sans-serif",
-                    fontSize:"clamp(13px,1.1vw,14.5px)",
-                    fontWeight: isActive ? 600 : 500,
-                    letterSpacing:".01em",
-                    whiteSpace:"nowrap",
-                    color: isActive ? (isDark ? tk.textActive : color) : isHov ? tk.textHover : tk.textNormal,
-                    textShadow: isActive && isDark ? `0 0 22px ${color}cc` : "none",
-                    transition:"color .25s ease",
+                    background: "transparent", border: "none", cursor: "pointer",
+                    padding: 6, display: "flex", flexDirection: "column",
+                    alignItems: "center", justifyContent: "center", gap: 5.5,
+                    width: 40, height: 40, pointerEvents: "auto",
                   }}
                 >
-                  <span style={{
-                    fontSize:9, lineHeight:1, fontFamily:"serif",
-                    color: isActive ? color : "inherit",
-                    opacity: isActive ? 1 : isHov ? .55 : isDark ? .32 : .30,
-                    transition:"opacity .25s, color .25s",
-                  }}>{rune}</span>
-
-                  {label}
-
-                  {isActive && (
-                    <span style={{
-                      width:5, height:5, borderRadius:"50%", flexShrink:0,
-                      background:color, boxShadow:tk.dotShadow(color),
-                      display:"inline-block",
-                      animation:"dotPulse 2.8s ease-in-out infinite",
-                    }}/>
-                  )}
-
-                  {ripples.map(rp => (
-                    <span key={rp.id} style={{
-                      position:"absolute", left:rp.x-14, top:rp.y-14,
-                      width:28, height:28, borderRadius:"50%",
-                      background:`${color}2a`, pointerEvents:"none",
-                      animation:"rippleOut .7s ease forwards",
-                    }}/>
+                  {[0, 1, 2].map(i => (
+                    <span key={i} style={{
+                      display: "block",
+                      width: i === 1 ? (menuOpen ? 13 : 22) : 22,
+                      height: 2.5, borderRadius: 2,
+                      background: tk.hamburger,
+                      boxShadow: tk.hamburgerGlow(activeColor),
+                      transformOrigin: "center",
+                      transform:
+                        menuOpen && i === 0 ? "translateY(8px) rotate(45deg)" :
+                          menuOpen && i === 1 ? "scaleX(0)" :
+                            menuOpen && i === 2 ? "translateY(-8px) rotate(-45deg)" : "none",
+                      transition: `transform .3s ${NAV_STYLE.springEase}, width .3s`,
+                      opacity: i === 1 && !menuOpen ? .38 : 1,
+                    }} />
                   ))}
-                </a>
-              );
-            })}
+                </button>
+              </div>
+            </>
+          )}
 
-            <div style={{
-              width:1.5, height:26, margin:"0 8px",
-              background: isDark ? "rgba(139,92,246,0.18)" : "rgba(30,100,60,0.18)",
-              borderRadius:2, flexShrink:0,
-            }}/>
+          {/* ═══ DESKTOP ═══ */}
+          {!isMobile && (
+            <div ref={menuRef} style={{ position: "relative", display: "flex", alignItems: "center", gap: 2, pointerEvents: "auto" }}>
 
-            <button style={toggleStyle} onClick={() => setIsDark(d => !d)} aria-label="Toggle theme">
-              {isDark ? <SunIcon/> : <MoonIcon/>}
-            </button>
-          </div>
-        )}
+              {/* ink pill: เลื่อนด้วย transform (GPU) + ปรับความกว้าง */}
+              <div aria-hidden style={{
+                position: "absolute", top: "50%", left: 0, width: inkPos.width, height: 42,
+                transform: `translate(${inkPos.left}px, -50%)`, borderRadius: 999,
+                background: tk.inkBg,
+                border: `1.5px solid ${tk.inkBorder}`,
+                boxShadow: tk.inkShadow,
+                transition: T(["transform", "width"], ".46s") + ", " + T(["background", "border-color"], ".3s", "ease"),
+                pointerEvents: "none", zIndex: 0,
+              }} />
+
+              {NAV_ITEMS.map(item => {
+                const { id, label, rune } = item;
+                const color = tk.itemColor(item);
+                const isActive = active === id;
+                const isHov = hovered === id;
+                return (
+                  <a key={id} href={`#${id}`}
+                    ref={el => { itemRefs.current[id] = el; }}
+                    onMouseEnter={() => setHovered(id)}
+                    onMouseLeave={() => setHovered(null)}
+                    onClick={e => handleNavClick(item, e)}
+                    style={{
+                      position: "relative", zIndex: 1,
+                      display: "flex", alignItems: "center", gap: 6,
+                      padding: "10px 18px", borderRadius: 999,
+                      textDecoration: "none", overflow: "hidden",
+                      userSelect: "none", cursor: "pointer",
+                      fontFamily: NAV_STYLE.font,
+                      fontSize: "clamp(13px,1.1vw,14.5px)",
+                      fontWeight: isActive ? 600 : 500,
+                      letterSpacing: ".01em",
+                      whiteSpace: "nowrap",
+                      color: isActive ? tk.activeText(color) : isHov ? tk.textHover : tk.textNormal,
+                      textShadow: isActive ? tk.navTextGlow(color) : "none",
+                      transition: "color .25s ease",
+                    }}
+                  >
+                    <span style={{
+                      display: "inline-flex", lineHeight: 1,
+                      color: isActive ? color : "inherit",
+                      opacity: isActive ? 1 : isHov ? .9 : Math.max(tk.runeOpacity, 0.65),
+                      transition: "opacity .25s, color .25s",
+                    }}><NavIcon name={rune} size={16} /></span>
+
+                    {label}
+
+                    {isActive && (
+                      <span style={{
+                        width: 5, height: 5, borderRadius: "50%", flexShrink: 0,
+                        background: color, boxShadow: tk.dotShadow(color),
+                        display: "inline-block",
+                        animation: "dotPulse 2.8s ease-in-out infinite",
+                      }} />
+                    )}
+                  </a>
+                );
+              })}
+
+              <div style={{
+                width: 1.5, height: 26, margin: "0 8px",
+                background: tk.divider,
+                borderRadius: 2, flexShrink: 0,
+              }} />
+
+              {langSwitch}
+            </div>
+          )}
+        </div>
       </div>
 
       {/* ═══ MOBILE DRAWER ═══ */}
       {isMobile && menuOpen && (
         <>
           <div onClick={() => setMenuOpen(false)} style={{
-            position:"fixed", inset:0, zIndex:8998,
-            background:tk.backdropBg, backdropFilter:"blur(8px)",
-            animation:"drawerIn .22s ease both",
-          }}/>
+            position: "fixed", inset: 0, zIndex: 8998,
+            background: tk.backdropBg,
+            animation: "drawerIn .22s ease both",
+          }} />
           <div style={{
-            position:"fixed", top:64, left:0, right:0, zIndex:8999,
-            background:tk.drawerBg,
-            borderBottom:`1.5px solid ${activeColor}22`,
-            boxShadow: isDark
-              ? "0 28px 64px rgba(0,0,0,.82), inset 0 1px 0 rgba(139,92,246,.07)"
-              : "0 20px 56px rgba(20,60,35,.10), inset 0 1px 0 rgba(255,255,255,.95)",
-            backdropFilter:"blur(32px) saturate(200%)",
-            WebkitBackdropFilter:"blur(32px) saturate(200%)",
-            padding:"8px 0 18px",
-            animation:"drawerIn .28s cubic-bezier(.22,.68,0,1.2) both",
+            position: "fixed", top: BAR_H.mobile, left: 0, right: 0, zIndex: 8999,
+            background: tk.drawerBg,
+            borderBottom: `1.5px solid ${tk.drawerBorder(activeColor)}`,
+            boxShadow: tk.drawerShadow,
+            padding: "8px 0 18px",
+            animation: `drawerIn .28s ${NAV_STYLE.springEase} both`,
           }}>
             <div style={{
-              position:"absolute", top:0, left:"6%", right:"6%", height:1.5,
-              background:`linear-gradient(90deg,transparent,${activeColor}70,transparent)`,
-              pointerEvents:"none",
-            }}/>
+              position: "absolute", top: 0, left: "6%", right: "6%", height: 1.5,
+              background: tk.drawerLine(activeColor),
+              pointerEvents: "none",
+            }} />
             {NAV_ITEMS.map((item, i) => {
               const { id, label, rune } = item;
-              const color    = getColor(item);
+              const color = tk.itemColor(item);
               const isActive = active === id;
               return (
                 <a key={id} href={`#${id}`}
-                  onClick={e => handleNavClick(id, e)}
+                  onClick={e => handleNavClick(item, e)}
                   style={{
-                    display:"flex", alignItems:"center", gap:14,
-                    padding:"15px 24px",
-                    textDecoration:"none", userSelect:"none",
-                    fontFamily:"'Inter',sans-serif",
-                    fontSize:14, fontWeight: isActive ? 600 : 500,
-                    color: isActive ? (isDark ? tk.textActive : color) : tk.textNormal,
-                    textShadow: isActive && isDark ? `0 0 18px ${color}99` : "none",
+                    display: "flex", alignItems: "center", gap: 14,
+                    padding: "15px 24px",
+                    textDecoration: "none", userSelect: "none",
+                    fontFamily: NAV_STYLE.font,
+                    fontSize: 14, fontWeight: isActive ? 600 : 500,
+                    color: isActive ? tk.activeText(color) : tk.textNormal,
+                    textShadow: isActive ? tk.drawerTextGlow(color) : "none",
                     borderLeft: isActive ? `3px solid ${color}` : "3px solid transparent",
-                    background: isActive ? `linear-gradient(90deg,${color}0e,transparent)` : "transparent",
-                    transition:"all .22s ease",
-                    animation:`drawerIn .28s ${i * 0.04}s ease both`,
+                    background: isActive ? tk.drawerActiveBg(color) : "transparent",
+                    transition: "all .22s ease",
+                    animation: `drawerIn .28s ${i * 0.04}s ease both`,
                   }}
                 >
                   <span style={{
-                    width:38, height:38, borderRadius:10, flexShrink:0,
-                    display:"flex", alignItems:"center", justifyContent:"center",
-                    fontSize:15, fontFamily:"serif",
-                    background: isActive ? `${color}14` : isDark ? "rgba(139,92,246,0.05)" : "rgba(30,100,60,0.05)",
-                    border:`1.5px solid ${isActive ? color+"44" : isDark ? "rgba(139,92,246,.12)" : "rgba(30,100,60,.12)"}`,
+                    width: 42, height: 42, borderRadius: 12, flexShrink: 0,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                    fontSize: 15, fontFamily: NAV_STYLE.runeFont,
+                    background: isActive ? tk.drawerIconActiveBg(color) : tk.drawerIconBg,
+                    border: `1.5px solid ${isActive ? tk.drawerIconActiveBorder(color) : tk.drawerIconBorder}`,
                     color: isActive ? color : tk.textNormal,
-                    transition:"all .22s ease",
-                  }}>{rune}</span>
-                  <span style={{ flex:1 }}>{label}</span>
-                  {isActive && (
-                    <span style={{
-                      width:7, height:7, borderRadius:"50%",
-                      background:color, boxShadow:tk.dotShadow(color),
-                      animation:"dotPulse 2.8s ease-in-out infinite", flexShrink:0,
-                    }}/>
-                  )}
+                    transition: "all .22s ease",
+                  }}><NavIcon name={rune} size={20} /></span>
+                  <span style={{ flex: 1 }}>{label}</span>
+                  <span style={{
+                    display: "inline-flex",
+                    color: isActive ? color : tk.textNormal, opacity: isActive ? 1 : .6,
+                    transition: "color .22s, opacity .22s",
+                  }}><NavIcon name="chevron-right" size={18} /></span>
                 </a>
               );
             })}
