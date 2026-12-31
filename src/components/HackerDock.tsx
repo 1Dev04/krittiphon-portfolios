@@ -181,7 +181,9 @@ export default function HackerDock({ photoRef, side = "right", footerSelector = 
       const vh = window.innerHeight;
       const sec = document.getElementById(profileId) ?? photoRef.current;
       if (sec) {
-        const bottom = sec.getBoundingClientRect().bottom;
+        // ถ้ามีส่วนอื่นเลื่อนขึ้นมาทับ (SlideOver) ให้นับจากขอบบนของส่วนนั้น
+        const cover = document.querySelector("[data-cover]")?.getBoundingClientRect().top ?? Infinity;
+        const bottom = Math.min(sec.getBoundingClientRect().bottom, cover);
         const next = away ? bottom < vh * 0.82 : bottom < vh * 0.72;
         if (next !== away) setAway(next, away !== null);
       }

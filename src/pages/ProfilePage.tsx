@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { useTheme, SUN, MOON } from "../components/themeContext";
 import HackerPhoto from "../pages/hackerPhoto";
 import HackerDock from "../components/HackerDock";
+import SlideOver from "../components/SlideOver";
 import { useLikes } from "../lib/useLikes";
 import { useVisitors, sparkPoints } from "../lib/useVisitors";
 import Odometer from "../lib/Odometer";
@@ -138,7 +139,8 @@ function useRoleLoop(words: string[], active: boolean) {
 }
 
 /* ───────── component ───────── */
-export default function ProfilePage() {
+/** next = หน้าถัดไปที่จะเลื่อนขึ้นมาทับ Profile (เช่นหน้า Award) */
+export default function ProfilePage({ next }: { next?: React.ReactNode }) {
   const { isDark } = useTheme();
   const tk = isDark ? MOON : SUN;
   const visitors = useVisitors();
@@ -176,7 +178,7 @@ export default function ProfilePage() {
     opacity: shown ? 1 : 0,
   } as CSSProperties;
 
-  return (
+  const page = (
     <>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sarabun:wght@400;500;600;700;800&display=swap');
@@ -298,7 +300,7 @@ button.pf-btn.like {
         @media (prefers-reduced-motion:reduce) { .pf, .pf-btn, .pf-p, .pf-tech img { transition:none; } .pf-caret, .pf-avail i { animation:none; } }
       `}</style>
 
-      <section ref={ref} id="profile" className={"pf" + (lang === "th" ? " th" : "")} style={vars}>
+      <section ref={ref} id={next ? undefined : "profile"} className={"pf" + (lang === "th" ? " th" : "")} style={vars}>
         <div className="pf-in pf-hero">
           <div className="pf-main">
             {/* ═════ copy ═════ */}
@@ -399,7 +401,13 @@ button.pf-btn.like {
           </div>
         </div>
       </section>
+    </>
+  );
 
+  return (
+    <>
+      {/* id="profile" อยู่ที่กล่องนอก เมนู Profile จึงเลื่อนกลับขึ้นบนสุดได้แม้ถูกทับอยู่ */}
+      {next ? <SlideOver id="profile" under={page} over={next} /> : page}
       <HackerDock photoRef={photoRef} />
     </>
   );
