@@ -2,8 +2,20 @@ import { useEffect, useRef, useState } from "react";
 import { ref, onValue, get, set, remove } from "firebase/database";
 import { db, ensureUser } from "./firebase";
 
+// จำสถานะล่าสุดไว้ในเครื่อง เพื่อให้หัวใจแสดงถูกตั้งแต่เปิดเว็บ (ของจริงยังยึดตาม Firebase)
+const CACHE = "pf-like";
+function readCache(): { liked: boolean; count: number } {
+  try {
+    const v = JSON.parse(localStorage.getItem(CACHE) ?? "null");
+    return { liked: v?.liked === true, count: Number(v?.count) || 0 };
+  } catch {
+    return { liked: false, count: 0 };
+  }
+}
+
 export function useLikes() {
-  const [likers, setLikers] = useState<string[]>([]);
+  const [likers, setLikers] = useState<string[] | null>(null); // null = ยังโหลดไม่เสร็จ
+  const [cache] = useState(readCache);
   const [uid, setUid] = useState<string | null>(null);
   const busy = useRef(false); // กันกดรัวระหว่างกำลังบันทึก
 
@@ -35,5 +47,16 @@ export function useLikes() {
     }
   };
 
-  return { count: likers.length, liked: uid !== null && likers.includes(uid), toggle };
+  const count = likers ? likers.length : cache.count;
+  const known = likers !== null && uid !== null;
+  const liked = known ? likers.includes(uid) : cache.liked;
+
+  useEffect(() => {
+    if (!known) return;
+    try {
+      localStorage.setItem(CACHE, JSON.stringify({ liked, count }));
+    } catch { /* เบราว์เซอร์ปิด storage: ไม่เป็นไร */ }
+  }, [known, liked, count]);
+
+  return { count, liked, toggle };
 }
