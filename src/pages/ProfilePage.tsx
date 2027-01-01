@@ -13,7 +13,7 @@ import { openProject } from "../lib/openProject";
 
 /* ───────── assets ───────── */
 const BG_URL =
-  "https://res.cloudinary.com/dag73dhpl/image/upload/v1798078035/b715bd0e-526d-45db-9ecc-ac3fe90f5671_a5n1db.png";
+  "https://res.cloudinary.com/dag73dhpl/image/upload/v1798785577/34a987e2-a83b-4884-8493-de780b8f9c76_bh49or.png";
 const PHOTO_URL =
   "https://res.cloudinary.com/dag73dhpl/image/upload/v1797752108/att.D3caq3XxsKJ9VJGVEzEHXGChprvlChDa4q_URh-fcTY_wb04ys.jpg";
 
